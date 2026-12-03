@@ -960,6 +960,7 @@ fn all_unread_row(app: &App, ui: &mut egui::Ui, row: &crate::app::UnreadRow) -> 
             line_y,
             badge_right,
             preview_color,
+            ..
         } = paint_row_head(
             ui,
             &palette,
@@ -1889,6 +1890,8 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             line_y,
             badge_right,
             preview_color,
+            name_line,
+            counts_left,
         } = paint_row_head(
             ui,
             &palette,
@@ -2019,6 +2022,18 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             widgets::line(ui, "", theme::regular(13.0), preview_color, 1.0, 1)
         };
         preview.paint(ui, pos2(x, line_y), preview_color);
+        // Hovering the row shows it; the avatar and time always show.
+        // The name and the preview frost apart, so the second line can cover
+        // the pin and mute marks without reaching the time above.
+        if !response.hovered() {
+            let on = app.settings.privacy_blur;
+            let preview_line = Rect::from_min_max(
+                pos2(left, line_y),
+                pos2(counts_left - 3.0, line_y + preview.size().y.max(16.0)),
+            );
+            super::glass::privacy(ui, name_line.expand(3.0), on);
+            super::glass::privacy(ui, preview_line.expand(3.0), on);
+        }
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if let Some((area, prefix, full)) = full_preview {
@@ -2074,6 +2089,10 @@ struct RowLine {
     line_y: f32,
     badge_right: f32,
     preview_color: egui::Color32,
+    /// The name's line, for the privacy blur.
+    name_line: Rect,
+    /// The left edge of the unread count and mention, which the blur spares.
+    counts_left: f32,
 }
 
 /// Paints a chat row's highlight, avatar, name, time and badges.
@@ -2148,6 +2167,7 @@ fn paint_row_head(
     }
     let name_width = (name_right - left).max(0.0);
     let name = widgets::line(ui, head.title, name_font, palette.text, name_width, 1);
+    let name_line = Rect::from_min_size(pos2(left, name_top), vec2(name_width, name.size().y));
     name.paint(ui, pos2(left, name_top), palette.text);
 
     // Leave room for badges beside the latest-message preview.
@@ -2168,6 +2188,9 @@ fn paint_row_head(
         let width = widgets::mention_badge(ui, palette, pos2(badge_right - 10.0, line_y + 8.0));
         badge_right -= width + 6.0;
     }
+    // The unread count and mention stay clear of the privacy blur, so a new
+    // message is noticed; the mute and pin marks are frosted.
+    let counts_left = badge_right;
     if muted {
         let icon_rect =
             Rect::from_center_size(pos2(badge_right - 8.0, line_y + 8.0), Vec2::splat(15.0));
@@ -2192,6 +2215,8 @@ fn paint_row_head(
         line_y,
         badge_right,
         preview_color,
+        name_line,
+        counts_left,
     }
 }
 

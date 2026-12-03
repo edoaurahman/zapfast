@@ -81,6 +81,10 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
         jump_keys_reach_chat(editing_text, composer_focused, app.composer.is_empty());
     let mut actions = Vec::new();
     ctx.input_mut(|input| {
+        // Before Ctrl+B below, which would also match it with Shift held.
+        if input.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::B) {
+            actions.push(Action::TogglePrivacyBlur);
+        }
         // The message list's key counts only with its modifier alone:
         // `consume_key` would also take Alt+Shift+2, and on macOS
         // Command+Control+2, which is Command+2's chat.
@@ -1207,6 +1211,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Ctrl+C", "Copy the selected messages"),
     ("Ctrl+B", "Collapse or expand the chat list"),
+    ("Ctrl+Shift+B", "Blur chats on or off"),
     (
         "Ctrl+End",
         "Jump to the newest message (when the input is empty)",
@@ -1292,6 +1297,7 @@ pub fn does(locale: crate::i18n::Locale, what: &'static str) -> std::borrow::Cow
         }
         "Copy the selected messages" => gettext(locale, "Copy the selected messages"),
         "Collapse or expand the chat list" => gettext(locale, "Collapse or expand the chat list"),
+        "Blur chats on or off" => gettext(locale, "Blur chats on or off"),
         "Jump to the newest message (when the input is empty)" => gettext(
             locale,
             "Jump to the newest message (when the input is empty)",

@@ -3513,6 +3513,8 @@ pub enum Action {
     ShowDialog(Dialog),
     CloseDialog,
     ToggleSidebar,
+    /// Blur names and messages, or stop.
+    TogglePrivacyBlur,
     SetChatFilter(ChatFilter),
     /// Picks the chip the Calls page's history shows.
     SetCallFilter(CallFilter),
