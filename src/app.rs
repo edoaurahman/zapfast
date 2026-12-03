@@ -9320,6 +9320,10 @@ impl App {
                 });
             }
             Action::ToggleSidebar => self.sidebar_visible = !self.sidebar_visible,
+            Action::TogglePrivacyBlur => {
+                self.settings.privacy_blur = !self.settings.privacy_blur;
+                self.mark_settings_dirty();
+            }
             Action::SetChatFilter(filter) => {
                 if self.locked_folder {
                     self.close_locked_folder();
@@ -16307,6 +16311,18 @@ mod tests {
         // A shared contact's Add follows the last choice.
         app.apply(add(None, "Bob"), &ctx);
         assert!(!to_phone(&mut commands));
+    }
+
+    #[test]
+    fn privacy_blur_toggles_and_is_saved() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        assert!(!app.settings.privacy_blur);
+        app.apply(Action::TogglePrivacyBlur, &ctx);
+        assert!(app.settings.privacy_blur);
+        assert!(app.settings_dirty, "the choice is written to settings.json");
+        app.apply(Action::TogglePrivacyBlur, &ctx);
+        assert!(!app.settings.privacy_blur);
     }
 
     #[test]

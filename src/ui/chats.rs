@@ -1611,6 +1611,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             theme::medium(14.5)
         };
         let name = widgets::line(ui, &title, name_font, palette.text, name_width, 1);
+        let name_rect = Rect::from_min_size(pos2(left, name_top), name.size());
         name.paint(ui, pos2(left, name_top), palette.text);
 
         // Leave room for badges beside the latest-message preview.
@@ -1756,6 +1757,20 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             widgets::line(ui, "", theme::regular(13.0), preview_color, 1.0, 1)
         };
         preview.paint(ui, pos2(x, line_y), preview_color);
+        // Hovering the row shows it; the avatar and time always show.
+        // The name and the preview frost apart, so the second line can cover
+        // its badges (pin, mute, unread) without reaching the time above.
+        if !response.hovered() {
+            let on = app.settings.privacy_blur;
+            let name_line =
+                Rect::from_min_size(name_rect.min, vec2(name_width, name_rect.height()));
+            let preview_line = Rect::from_min_max(
+                pos2(left, line_y),
+                pos2(right, line_y + preview.size().y.max(16.0)),
+            );
+            super::glass::privacy(ui, name_line.expand(3.0), on);
+            super::glass::privacy(ui, preview_line.expand(3.0), on);
+        }
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if let Some((area, prefix, full)) = full_preview {

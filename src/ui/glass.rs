@@ -26,10 +26,43 @@ const SATURATION: f32 = 1.3;
 /// A paint callback that frosts `rect`, the bottom `fade` points easing from
 /// blurred to sharp.
 pub fn shape(rect: egui::Rect, fade: f32) -> egui::Shape {
+    shape_with(rect, fade, egui::CornerRadius::ZERO, DOWNSCALE, PASSES)
+}
+
+/// Frosts `rect` beyond reading when `on`, unless the pointer is over it,
+/// as a pill with fully rounded ends. Call after drawing what it hides.
+pub fn privacy(ui: &egui::Ui, rect: egui::Rect, on: bool) {
+    let radius = (rect.height() / 2.0).round().min(255.0) as u8;
+    privacy_shaped(
+        ui,
+        rect,
+        egui::CornerRadius::same(radius),
+        on && !ui.rect_contains_pointer(rect),
+    );
+}
+
+/// Frosts `rect` beyond reading in the shape of `corners`, as a message
+/// bubble's, when `on`. The caller decides what hover reveals it.
+pub fn privacy_shaped(ui: &egui::Ui, rect: egui::Rect, corners: egui::CornerRadius, on: bool) {
+    if on {
+        ui.painter().add(shape_with(rect, 0.0, corners, 6, 4));
+    }
+}
+
+fn shape_with(
+    rect: egui::Rect,
+    fade: f32,
+    corners: egui::CornerRadius,
+    downscale: i32,
+    passes: usize,
+) -> egui::Shape {
     egui::Shape::Callback(egui::PaintCallback {
         rect,
         callback: Arc::new(egui_glow::CallbackFn::new(move |info, painter| {
             let fade = (fade * info.pixels_per_point).round() as i32;
+            // GL's y runs up: top right, bottom right, top left, bottom left.
+            let radius = [corners.ne, corners.se, corners.nw, corners.sw]
+                .map(|r| f32::from(r) * info.pixels_per_point);
             let gl = painter.gl();
             let mut glass = GLASS.lock().unwrap_or_else(|p| p.into_inner());
             // A window made anew has a new context; the old one took its
@@ -40,7 +73,7 @@ pub fn shape(rect: egui::Rect, fade: f32) -> egui::Shape {
             }
             if let Some((_, Some(glass))) = glass.as_mut() {
                 // SAFETY: as above.
-                unsafe { glass.frost(gl, &info, fade) };
+                unsafe { glass.frost(gl, &info, fade, radius, downscale, passes) };
             }
         })),
     })
@@ -102,15 +135,24 @@ uniform sampler2D u_sharp;
 uniform sampler2D u_blur;
 uniform float u_fade;
 uniform float u_saturation;
+uniform vec2 u_size;
+uniform vec4 u_radius;
 in vec2 v_uv;
 out vec4 o_color;
 void main() {
+    // Outside the rounded corners the region stays sharp.
+    vec2 p = v_uv * u_size - u_size * 0.5;
+    vec2 pair = p.x > 0.0 ? u_radius.xy : u_radius.zw;
+    float r = p.y > 0.0 ? pair.x : pair.y;
+    vec2 q = abs(p) - (u_size * 0.5 - r);
+    float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    float inside = clamp(0.5 - edge, 0.0, 1.0);
     vec4 blur = texture(u_blur, v_uv);
     float luma = dot(blur.rgb, vec3(0.2126, 0.7152, 0.0722));
     // Colours are premultiplied, so they stay within their alpha.
     blur.rgb = clamp(mix(vec3(luma), blur.rgb, u_saturation), 0.0, blur.a);
     float frost = u_fade > 0.0 ? smoothstep(0.0, u_fade, v_uv.y) : 1.0;
-    o_color = mix(texture(u_sharp, v_uv), blur, frost);
+    o_color = mix(texture(u_sharp, v_uv), blur, frost * inside);
 }
 ";
 
@@ -139,7 +181,15 @@ impl Glass {
     }
 
     /// Blurs the region of the bound framebuffer under `info`'s rectangle.
-    unsafe fn frost(&mut self, gl: &glow::Context, info: &egui::PaintCallbackInfo, fade: i32) {
+    unsafe fn frost(
+        &mut self,
+        gl: &glow::Context,
+        info: &egui::PaintCallbackInfo,
+        fade: i32,
+        radius: [f32; 4],
+        downscale: i32,
+        passes: usize,
+    ) {
         let region = info.viewport_in_pixels();
         let clip = info.clip_rect_in_pixels();
         let (x, y, w, h) = (
@@ -151,7 +201,7 @@ impl Glass {
         if w <= 0 || h <= 0 {
             return;
         }
-        let small = ((w / DOWNSCALE).max(1), (h / DOWNSCALE).max(1));
+        let small = ((w / downscale).max(1), (h / downscale).max(1));
         unsafe {
             let screen = gl.get_parameter_framebuffer(glow::DRAW_FRAMEBUFFER_BINDING);
             self.sharp.resize(gl, (w, h));
@@ -183,7 +233,7 @@ impl Glass {
             gl.uniform_1_i32(gl.get_uniform_location(self.blur, "u_texture").as_ref(), 0);
             let step = gl.get_uniform_location(self.blur, "u_step");
             gl.viewport(0, 0, small.0, small.1);
-            for _ in 0..PASSES {
+            for _ in 0..passes {
                 for (from, to, direction) in [(0, 1, (1.0, 0.0)), (1, 0, (0.0, 1.0))] {
                     gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(self.small[to].framebuffer));
                     gl.bind_texture(glow::TEXTURE_2D, Some(self.small[from].texture));
@@ -215,6 +265,9 @@ impl Glass {
             gl.uniform_1_i32(uniform("u_blur").as_ref(), 1);
             gl.uniform_1_f32(uniform("u_fade").as_ref(), fade as f32 / h as f32);
             gl.uniform_1_f32(uniform("u_saturation").as_ref(), SATURATION);
+            gl.uniform_2_f32(uniform("u_size").as_ref(), w as f32, h as f32);
+            let radius = radius.map(|r| r.min(w.min(h) as f32 / 2.0));
+            gl.uniform_4_f32_slice(uniform("u_radius").as_ref(), &radius);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
             gl.bind_texture(glow::TEXTURE_2D, None);
             gl.active_texture(glow::TEXTURE0);

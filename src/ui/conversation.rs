@@ -2707,6 +2707,8 @@ struct View<'a> {
     interactive_pending: &'a HashSet<(ChatId, String)>,
     /// Whether this chat is selecting whole messages.
     selecting: bool,
+    /// Frost each bubble until the pointer is over it.
+    privacy_blur: bool,
     anchor: Option<&'a str>,
     /// Open this message's context menu (`App::open_message_menu`).
     open_menu: Option<&'a str>,
@@ -3164,6 +3166,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
             .selection
             .as_ref()
             .is_some_and(|(selected_chat, _)| *selected_chat == chat.id),
+        privacy_blur: app.settings.privacy_blur,
         anchor: if conversation.loading_older || conversation.fetching_phone {
             None
         } else {
@@ -5997,6 +6000,27 @@ fn bubble_frame(
             ),
         );
     }
+    // The pointer anywhere over the chat, transcript or composer below it,
+    // shows every bubble.
+    let chat_area = Rect::from_x_y_ranges(
+        ui.clip_rect().x_range(),
+        ui.clip_rect().top()..=ui.ctx().content_rect().bottom(),
+    );
+    if view.privacy_blur
+        && ui.is_rect_visible(inner.response.rect)
+        // Not `rect_contains_pointer`, which clips to the transcript and
+        // would leave the composer out.
+        && !ui
+            .input(|input| input.pointer.hover_pos())
+            .is_some_and(|pos| chat_area.contains(pos))
+    {
+        let corners = if palette.bubbles == theme::BubbleStyle::Messages {
+            egui::CornerRadius::same(widgets::MESSAGES_BUBBLE_RADIUS)
+        } else {
+            widgets::bubble_corners(tail)
+        };
+        super::glass::privacy_shaped(ui, inner.response.rect, corners, true);
+    }
     ui.ctx()
         .data_mut(|data| data.insert_temp(rect_id, inner.response.rect));
     let bubble = early.unwrap_or_else(|| ui.interact(inner.response.rect, bubble_id, Sense::CLICK));
@@ -7445,6 +7469,7 @@ pub(crate) fn list_menu(
         copy_rows: Some(app.copy_rows.as_ref()),
         download_progress: app.download_progress.get(&chat.id),
         selecting: false,
+        privacy_blur: false,
         motion_playing: None,
         starred: marks.starred.then_some(&stars),
         pins: app.pins.get(&message.chat),
@@ -13886,6 +13911,7 @@ END:VCARD"
             copy_rows: Some(app.copy_rows.as_ref()),
             download_progress: None,
             selecting: false,
+            privacy_blur: false,
             motion_playing: None,
             starred: None,
             pins: None,

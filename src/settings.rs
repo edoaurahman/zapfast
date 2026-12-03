@@ -442,6 +442,9 @@ pub struct Settings {
     /// egui zoom factor.
     pub zoom: f32,
     pub sidebar_width: f32,
+    /// Whether chat names, previews and message bubbles are blurred until
+    /// hovered (Ctrl+Shift+B).
+    pub privacy_blur: bool,
     /// Width of the search pane beside the open chat.
     pub search_pane_width: f32,
     /// Width of the info panel beside the open chat.
@@ -564,6 +567,7 @@ impl Default for Settings {
             system_theme_cache: None,
             zoom: 1.0,
             sidebar_width: 300.0,
+            privacy_blur: false,
             search_pane_width: 380.0,
             info_pane_width: 380.0,
             enter_sends: true,

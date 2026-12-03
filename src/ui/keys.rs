@@ -64,6 +64,10 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
         if take_quit(input) {
             actions.push(Action::Quit);
         }
+        // Before Ctrl+B below, which would also match it with Shift held.
+        if input.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::B) {
+            actions.push(Action::TogglePrivacyBlur);
+        }
         // The message list's key counts only with its modifier alone:
         // `consume_key` would also take Alt+Shift+2, and on macOS
         // Command+Control+2, which is Command+2's chat.
@@ -1129,6 +1133,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Ctrl+C", "Copy the selected messages"),
     ("Ctrl+B", "Collapse or expand the chat list"),
+    ("Ctrl+Shift+B", "Blur chats on or off"),
     (
         "Ctrl+End",
         "Jump to the newest message (when the input is empty)",
