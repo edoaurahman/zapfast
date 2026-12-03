@@ -1634,6 +1634,9 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                 widgets::mention_badge(ui, &palette, pos2(badge_right - 10.0, line_y + 8.0));
             badge_right -= width + 6.0;
         }
+        // The unread count and mention stay clear of the privacy blur, so a
+        // new message is noticed; the mute and pin marks are frosted.
+        let counts_left = badge_right;
         if muted {
             let icon_rect =
                 Rect::from_center_size(pos2(badge_right - 8.0, line_y + 8.0), Vec2::splat(15.0));
@@ -1759,14 +1762,14 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
         preview.paint(ui, pos2(x, line_y), preview_color);
         // Hovering the row shows it; the avatar and time always show.
         // The name and the preview frost apart, so the second line can cover
-        // its badges (pin, mute, unread) without reaching the time above.
+        // the pin and mute marks without reaching the time above.
         if !response.hovered() {
             let on = app.settings.privacy_blur;
             let name_line =
                 Rect::from_min_size(name_rect.min, vec2(name_width, name_rect.height()));
             let preview_line = Rect::from_min_max(
                 pos2(left, line_y),
-                pos2(right, line_y + preview.size().y.max(16.0)),
+                pos2(counts_left - 3.0, line_y + preview.size().y.max(16.0)),
             );
             super::glass::privacy(ui, name_line.expand(3.0), on);
             super::glass::privacy(ui, preview_line.expand(3.0), on);
