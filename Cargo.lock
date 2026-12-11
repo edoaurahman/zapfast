@@ -2265,7 +2265,7 @@ name = "fastframe-autostart"
 version = "0.19.0"
 source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
 dependencies = [
- "fastframe-file",
+ "fastframe-file 0.19.0 (git+https://github.com/crmne/fastframe?tag=v0.19.0)",
  "log",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
@@ -2327,6 +2327,15 @@ dependencies = [
 name = "fastframe-file"
 version = "0.19.0"
 source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
+dependencies = [
+ "log",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "fastframe-file"
+version = "0.19.0"
+source = "git+https://github.com/edoaurahman/fastframe?rev=d3f86b243df64dc7a2ee5e7eb1c073bdcb21579c#d3f86b243df64dc7a2ee5e7eb1c073bdcb21579c"
 dependencies = [
  "log",
  "windows-sys 0.61.2",
@@ -2431,11 +2440,11 @@ dependencies = [
 [[package]]
 name = "fastframe-shell"
 version = "0.19.0"
-source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
+source = "git+https://github.com/edoaurahman/fastframe?rev=d3f86b243df64dc7a2ee5e7eb1c073bdcb21579c#d3f86b243df64dc7a2ee5e7eb1c073bdcb21579c"
 dependencies = [
  "eframe",
  "egui",
- "fastframe-file",
+ "fastframe-file 0.19.0 (git+https://github.com/edoaurahman/fastframe?rev=d3f86b243df64dc7a2ee5e7eb1c073bdcb21579c)",
  "log",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -9122,7 +9131,7 @@ dependencies = [
  "fastframe-desktop",
  "fastframe-dock",
  "fastframe-emoji",
- "fastframe-file",
+ "fastframe-file 0.19.0 (git+https://github.com/crmne/fastframe?tag=v0.19.0)",
  "fastframe-fonts",
  "fastframe-i18n",
  "fastframe-icons",
